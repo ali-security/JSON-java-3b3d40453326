@@ -117,4 +117,35 @@ public class Util {
             );
         }
     }
+
+    /**
+     * Runs a task on a dedicated thread with a large (8 MB) stack and returns
+     * whatever it threw. Deep nesting tests use this so that the parser's
+     * nesting depth limit, rather than the size of the stack, decides the
+     * outcome: the test JVM may be run with a small stack (for example
+     * -Xss512k), where reaching the default limit could otherwise overflow
+     * the stack first.
+     * @param runnable the task to run
+     * @return the Throwable thrown by the task, or null if it completed normally
+     */
+    public static Throwable throwableFromLargeStack(final Runnable runnable) {
+        final Throwable[] holder = new Throwable[1];
+        Thread thread = new Thread(null, new Runnable() {
+            public void run() {
+                try {
+                    runnable.run();
+                } catch (Throwable t) {
+                    holder[0] = t;
+                }
+            }
+        }, "large-stack-test", 8L * 1024 * 1024);
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            fail("Interrupted while waiting for the large stack thread");
+        }
+        return holder[0];
+    }
 }
